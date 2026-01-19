@@ -119,53 +119,38 @@ def calculate_volatility_z_score(price_series, vol_window, base_window):
     return z_score, rolling_vol
 
 
-def calculate_metrics_self(df, v_period, a_period, smooth_w, vol_w, base_w, ma_window):
+def calculate_metrics_self(df, v_period, ma_window):
     """
-    为单个标的计算其自身的所有指标（回归标的自身逻辑）
+    为单个标的计算其自身的基础指标（简化版本）
 
-    三道门槛：
+    只保留核心指标：
     1. 均线门槛（自身 MA）：价格必须在自己的均线之上
-    2. 加速度门槛（自身 A）：平滑后的加速度必须大于 0
-    3. 波动率门槛（自身 Vol Z-Score）：自身的波动率没有出现异常飙升
+    2. 动量速度（V）：一段时间的收益率
 
     参数:
         df: DataFrame, 标的历史数据
         v_period: int, 速度计算周期
-        a_period: int, 加速度计算周期
-        smooth_w: int, EMA平滑窗口
-        vol_w: int, 波动率计算窗口
-        base_w: int, 波动率基准窗口
         ma_window: int, 均线窗口
 
     返回:
-        dict: 包含 v, a, vol_z, price, ma 的字典，数据不足时返回 None
+        dict: 包含 v, price, ma 的字典，数据不足时返回 None
     """
     # 数据长度检查
-    required_len = max(v_period + a_period + smooth_w, vol_w + base_w, ma_window) + 1
+    required_len = max(v_period, ma_window) + 1
     if df is None or len(df) < required_len:
         return None
 
     try:
-        # 1. 平滑价格与速度、加速度
-        prices = df['收盘'].ewm(span=smooth_w, adjust=False).mean()
-        v_series = prices.pct_change(v_period)
-        a_series = v_series.diff(a_period)
-
-        # 2. 自身波动率 Z-Score
-        rets = np.log(df['收盘'] / df['收盘'].shift(1))
-        rolling_vol = rets.rolling(window=vol_w).std() * np.sqrt(252)
-        vol_mean = rolling_vol.rolling(window=base_w).mean().shift(1)
-        vol_std = rolling_vol.rolling(window=base_w).std().shift(1)
-        vol_z = (rolling_vol.iloc[-1] - vol_mean.iloc[-1]) / vol_std.iloc[-1]
-
-        # 3. 均线计算
-        ma = df['收盘'].rolling(window=ma_window).mean().iloc[-1]
+        # 计算动量 (V)
         price = df['收盘'].iloc[-1]
+        past_price = df['收盘'].iloc[-(v_period + 1)]
+        v = (price - past_price) / past_price
+
+        # 计算均线
+        ma = df['收盘'].rolling(window=ma_window).mean().iloc[-1]
 
         return {
-            'v': v_series.iloc[-1],
-            'a': a_series.iloc[-1],
-            'vol_z': vol_z,
+            'v': v,
             'price': price,
             'ma': ma
         }
@@ -175,12 +160,13 @@ def calculate_metrics_self(df, v_period, a_period, smooth_w, vol_w, base_w, ma_w
 
 def momentum_backtest(all_data, strategy_config, benchmark_config, symbol_names=None):
     """
-    动量策略回测（标的自身指标版本）
+    动量策略回测（简化版本 - 回归经典动量策略）
 
     核心逻辑：
-    1. 每个标的通过自身三道门槛：MA、A>0、Vol Z-Score
+    1. 每个标的通过均线门槛：价格 > MA
     2. 在通过门槛的标的中，按动量速度V排序，选Top N
-    3. Benchmark仅作为业绩评价参照，不参与策略信号
+    3. 每日检查止损：跌破均线立即卖出
+    4. 定期换股：按rebalance_frequency周期检查排名
 
     参数:
         all_data: dict, ETF代码到DataFrame的映射
@@ -199,16 +185,9 @@ def momentum_backtest(all_data, strategy_config, benchmark_config, symbol_names=
     commission_rate = strategy_config.get('commission_rate', 0.0003)
     ma_window = strategy_config.get('ma_window', 60)
 
-    # 加速度和平滑参数
-    a_period = strategy_config.get('acceleration_period', 10)  # 加速度参考跨度
-    smooth_window = strategy_config.get('smooth_window', 5)    # EMA平滑窗口
-
     # 风控参数（用于个股自身）
     rc_config = strategy_config.get('risk_control', {})
     bond_symbol = rc_config.get('bond_symbol', '511090')
-    vol_window = rc_config.get('vol_window', 20)
-    vol_base_window = rc_config.get('vol_base_window', 60)
-    vol_threshold = rc_config.get('vol_z_score_threshold', 2.0)
 
     benchmark_symbol = benchmark_config.get('symbol', '510300')
 
@@ -216,11 +195,11 @@ def momentum_backtest(all_data, strategy_config, benchmark_config, symbol_names=
         symbol_names = {}
 
     print(f"{'='*50}")
-    print(f"策略配置 (标的自身指标版):")
-    print(f"  速度周期: {momentum_period}天 | 加速度周期: {a_period}天")
-    print(f"  平滑窗口: EMA{smooth_window}")
+    print(f"策略配置 (简化版 - 经典动量策略):")
+    print(f"  动量周期: {momentum_period}天")
     print(f"  持仓Top: {top_n} | 均线过滤: MA{ma_window}")
-    print(f"  个股风控: 自身波动率Z-Score < {vol_threshold}")
+    print(f"  调仓频率: {rebalance_freq}天")
+    print(f"  每日止损: 跌破MA{ma_window}立即卖出")
     print(f"  备选债券: {symbol_names.get(bond_symbol, bond_symbol)}")
     print(f"{'='*50}")
 
@@ -254,7 +233,7 @@ def momentum_backtest(all_data, strategy_config, benchmark_config, symbol_names=
                 ma_data[sym] = base_df[sym].rolling(window=ma_window).mean()
 
     # 准备回测循环
-    required_len = max(momentum_period, ma_window, vol_base_window) + 1
+    required_len = max(momentum_period, ma_window) + 1
     if len(base_df) < required_len:
         print("数据长度不足")
         return None
@@ -308,54 +287,57 @@ def momentum_backtest(all_data, strategy_config, benchmark_config, symbol_names=
             if pd.notna(price):
                 total_assets += shares * price
 
-        # 4.3 === 标的自身风控状态 ===
-        # 不再使用市场风控，改为在选股时对每个标的进行自身风控检查
-        # 因此这里不再需要 is_defensive 变量
+        # 4.3 === 每日止损检查（新增逻辑）===
+        # 检查持仓中是否有跌破均线的，有则立即止损
+        current_holdings = list(positions.keys())
+        for s in current_holdings:
+            if s == bond_symbol:
+                continue
 
-        # 4.4 === 选股与调仓逻辑 ===
+            # 获取该标的当前均线
+            current_ma = ma_data.loc[i, s]
+            current_price = trade_prices.get(s)
 
+            # 如果价格跌破均线，立即卖出
+            if pd.notna(current_ma) and pd.notna(current_price) and current_price < current_ma:
+                # 执行止损卖出
+                curr_shares = positions[s]
+                sell_val = curr_shares * current_price
+                liquidity_cash += sell_val * (1 - commission_rate)
+                del positions[s]
+                # print(f"{curr_date.strftime('%Y-%m-%d')} 止损卖出 {s}: 价格{current_price:.2f} < MA{current_ma:.2f}")
+
+        # 4.4 === 定期换股（原有逻辑）===
         # 判断是否需要调仓
         is_scheduled = (last_rebalance_idx == -1) or ((i - last_rebalance_idx) >= rebalance_freq)
-        need_rebalance = is_scheduled
 
-        # 只有在需要调仓时才进行复杂的动量计算
-        if need_rebalance:
+        if is_scheduled:
             target_symbols = []
             candidates = []
 
-            # 使用新的 calculate_metrics_self 函数计算每个标的的自身指标
+            # 使用简化后的 calculate_metrics_self 函数
             equity_pool = [s for s in all_data.keys() if s != bond_symbol and s != benchmark_symbol]
 
             for s in equity_pool:
                 # 获取计算日及其之前的数据（避免未来函数）
                 sub_df = all_data[s][all_data[s]['日期'] <= base_df['日期'].iloc[calc_idx]]
 
-                # 计算自身所有指标
+                # 计算指标（只计算 v, price, ma）
                 metrics = calculate_metrics_self(
                     sub_df,
                     v_period=momentum_period,
-                    a_period=a_period,
-                    smooth_w=smooth_window,
-                    vol_w=vol_window,
-                    base_w=vol_base_window,
                     ma_window=ma_window
                 )
 
                 if metrics is None:
                     continue
 
-                # === 自身三道门槛 ===
-                # 1. 价格在自身均线之上
+                # === 简化后的门槛：只保留均线过滤 ===
+                # 价格在自身均线之上
                 pass_ma = (ma_window == 0) or (metrics['price'] > metrics['ma'])
 
-                # 2. 加速度 > 0 (第一或第四象限：加速上涨或减速下跌)
-                pass_acceleration = metrics['a'] > 0
-
-                # 3. 自身波动率 Z-Score 未超标
-                pass_vol = pd.notna(metrics['vol_z']) and (metrics['vol_z'] < vol_threshold)
-
-                # 三道门槛都通过，记录候选标的
-                if pass_ma and pass_acceleration and pass_vol:
+                # 通过均线过滤的标的加入候选
+                if pass_ma:
                     candidates.append((s, metrics['v']))
 
             # 按 V 排序，选 Top N
@@ -375,9 +357,6 @@ def momentum_backtest(all_data, strategy_config, benchmark_config, symbol_names=
 
             # -- 第一步：卖出 --
             # 卖出不在目标池的股票，或者卖出债券以筹钱，或者卖出多余权重的股票
-            # 为简化实现，采用"全清算再买入"逻辑的变体（只计算差额会更省手续费，但逻辑复杂）
-            # 我们采用：先计算每个标的的目标市值，然后在此基础上调整
-
             current_holdings = list(positions.keys())
 
             # 目标持仓字典 {symbol: target_value}
@@ -430,7 +409,7 @@ def momentum_backtest(all_data, strategy_config, benchmark_config, symbol_names=
 
             last_rebalance_idx = i
 
-        # 4.6 === 记录当期结果 ===
+        # 4.5 === 记录当期结果 ===
         # 重新计算一次精确净值
         final_assets = liquidity_cash
         for s, shares in positions.items():
@@ -456,8 +435,9 @@ def momentum_backtest(all_data, strategy_config, benchmark_config, symbol_names=
         # 记录日志
         log_data['date'].append(curr_date)
         # 记录当前持仓数量
-        log_data['mode'].append(f"Hold_{len([s for s in positions.keys() if s != bond_symbol])}")
-        log_data['equity_ratio'].append(1.0 if target_symbols else 0.0)
+        equity_count = len([s for s in positions.keys() if s != bond_symbol])
+        log_data['mode'].append(f"Hold_{equity_count}")
+        log_data['equity_ratio'].append(1.0 if equity_count > 0 else 0.0)
         log_data['vol_z'].append(0)  # 不再使用市场波动率
 
     # === 5. 结算与返回 ===

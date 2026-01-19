@@ -22,7 +22,6 @@ ENV/
 
 # Data files
 data/**/*.parquet
-data/**/*.csv
 data/**/*.xlsx
 data/
 
