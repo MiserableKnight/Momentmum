@@ -1,0 +1,41 @@
+# 数据获取配置文件
+# 用于配置ETF数据的获取参数
+
+# ETF标的列表
+symbols:
+  # - "510300"  # 沪深300ETF
+  # - "510500"  # 中证500ETF
+  # - "512100"  # 中证1000ETF
+  # - "563300"  # 中证2000ETF
+  # - "159915"  # 创业板100ETF
+  # - "588190"  # 科创100ETF
+  # - "511260"  # 中国10年国债ETF
+  # - "518880"  # 黄金ETF
+  # - "513100"  # 纳斯达克ETF
+  # - "513500"  # 标普500ETF
+  # - "513050"  # 中概互联ETF
+  - "511090"  # 中国30年国债ETF
+
+
+# 数据获取参数
+fetch:
+  # 开始日期，格式：YYYYMMDD
+  start_date: "20000101"
+  # 结束日期，格式：YYYYMMDD，留空则使用当前日期
+  end_date: "20260116"
+  # 复权方式：qfq(前复权), hfq(后复权), ""(不复权)
+  adjust: "qfq"
+  # 周期：daily(日线), weekly(周线), monthly(月线)
+  period: "daily"
+
+# 数据存储配置
+storage:
+  # 数据保存路径
+  data_path: "./data/"
+  # 文件格式：parquet(推荐), csv
+  format: "parquet"
+
+# 输出控制
+output:
+  # 是否打印数据摘要
+  print_summary: true

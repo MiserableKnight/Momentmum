@@ -1,0 +1,29 @@
+# 指数数据获取配置文件
+# 用于配置A股指数数据的获取参数
+
+# 指数标的列表
+symbols:
+  - "000985"  # 中证全指
+  # - "399006"  # 创业板指
+
+
+# 数据获取参数
+fetch:
+  # 开始日期，格式：YYYYMMDD
+  start_date: "20000101"
+  # 结束日期，格式：YYYYMMDD，留空则使用当前日期
+  end_date: "20260116"
+  # 周期：daily(日线), weekly(周线), monthly(月线)
+  period: "daily"
+
+# 数据存储配置
+storage:
+  # 数据保存路径
+  data_path: "./data/index/"
+  # 文件格式：parquet(推荐), csv
+  format: "parquet"
+
+# 输出控制
+output:
+  # 是否打印数据摘要
+  print_summary: true

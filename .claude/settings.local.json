@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python:*)",
+      "Bash(venv\\\\Scripts\\\\pip:*)",
+      "Bash(venv/Scripts/pip.exe install:*)",
+      "Bash(dir:*)",
+      "Bash(./venv/Scripts/python.exe:*)",
+      "Bash(ls:*)",
+      "Bash(./venv/Scripts/python:*)",
+      "Bash(D:/Code/Quant/venv/Scripts/python.exe:*)",
+      "Bash(.venvScriptspython.exe:*)",
+      "Bash(\".venv/Scripts/python.exe\" main.py)",
+      "Bash(venv/Scripts/python.exe:*)",
+      "Bash(..venvScriptspython.exe main.py)",
+      "Bash(/d/Code/Quant/venv/Scripts/python.exe:*)",
+      "Bash(git init:*)",
+      "Bash(git remote add:*)",
+      "Bash(git branch:*)",
+      "Bash(git add:*)"
+    ]
+  }
+}

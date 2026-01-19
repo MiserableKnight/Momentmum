@@ -1,0 +1,121 @@
+# 策略回测配置文件
+# 标的自身指标版本 - 所有指标判定基于标的自身，而非大盘
+
+# 策略参数
+strategy:
+  # 动量计算周期（单位：天）
+  momentum_period: 20
+
+  # === 平滑四象限加速度策略参数 ===
+  # 加速度参考跨度（单位：天）
+  acceleration_period: 10
+  # EMA平滑窗口（用于降噪，建议5-10天）
+  smooth_window: 5
+
+  # === 均线过滤窗口（单位：天） ===
+  # 标的自身MA：价格必须在自己的均线之上
+  # 如果不想用均线过滤，请设置为 0
+  ma_window: 60
+  # 持有的ETF数量（通过自身三道门槛的标的中，按V排序取前N个）
+  top_n: 2
+  # 每个ETF的固定仓位金额（元）
+  position_size: 10000
+  # 调仓频率（单位：天，0表示每个交易日都调仓）
+  rebalance_frequency: 20
+  # 是否按固定周期强制再平衡（true：按周期都再平衡；false：只有选中的ETF变化时才调仓）
+  rebalance_on_schedule: true
+  # 初始资金
+  initial_capital: 100000
+  # 交易成本（佣金+印花税等，默认0.0003即万三，买入和卖出各收一次）
+  # A股：佣金万五（0.0005）+ 印花税卖出千一（0.001），实际约 0.0015（双边）
+  # 这里简化为单边费率，代码会分别对买入和卖出扣费
+  commission_rate: 0.0015
+
+  # === 个股自身风控配置 ===
+  # 核心理念：每个标的通过自身三道门槛
+  # 1. 自身MA门槛：价格在自身均线之上
+  # 2. 自身加速度门槛：A > 0（加速上涨或减速下跌）
+  # 3. 自身波动率门槛：波动率未异常飙升
+  risk_control:
+    enabled: true
+    # 债券标的代码（选不到股票时持有债券）
+    bond_symbol: "511090"
+    # 波动率计算窗口（用于计算标的自身当前波动率）
+    vol_window: 20
+    # 波动率基准窗口（用于计算标的自身波动率的均值和方差）
+    vol_base_window: 40
+    # 阈值：标的自身 (当前Vol - 历史Vol均值) / 历史Vol标准差
+    # 超过此阈值的标的将被过滤
+    vol_z_score_threshold: 4.0
+
+# 基准配置
+# 注意：Benchmark 仅作为业绩评价的参照物，不参与策略的开平仓信号
+# 策略的所有选股和风控决策均基于标的自身指标
+benchmark:
+  # 基准类型：single（单个ETF）或 equal_weight（等权组合）
+  type: "single"
+  # 基准ETF代码（当 type=single 时使用）
+  symbol: "510300"  # 沪深300ETF作为基准（仅用于对比收益，不影响策略）
+  # 注：当 type=equal_weight 时，会使用投资组合中所有ETF的等权组合作为基准
+
+# 投资组合配置
+portfolio:
+  # 从已下载的 ETF 中选择用于策略的标的
+  # 注：这些 ETF 必须在 data_config.yaml 中配置并已下载数据
+  symbols:
+    - code: "510300"  # 沪深300ETF
+      name: "沪深300ETF"
+    - code: "510500"  # 中证500ETF
+      name: "中证500ETF"
+    - code: "512100"  # 中证1000ETF
+      name: "中证1000ETF"
+    - code: "563300"  # 中证2000ETF
+      name: "中证2000ETF"
+    - code: "159915"  # 创业板100ETF
+      name: "创业板100ETF"
+    - code: "588190"  # 科创100ETF
+      name: "科创100ETF"
+    # - code: "511260"  # 中国10年国债ETF
+    #   name: "中国10年国债ETF"
+    # - code: "511090"  # 中国30年国债ETF
+    #   name: "中国30年国债ETF"
+    - code: "518880"  # 黄金ETF
+      name: "黄金ETF"
+    - code: "513100"  # 纳斯达克ETF
+      name: "纳斯达克ETF"
+    - code: "513500"  # 标普500ETF
+      name: "标普500ETF"
+    - code: "513050"  # 中概互联ETF
+      name: "中概互联ETF"
+
+# 回测窗口配置
+backtest_window:
+  # 回测开始日期，格式：YYYYMMDD
+  # 留空则使用 data_config.yaml 中的 start_date
+  start_date: "20200101"
+  # 回测结束日期，格式：YYYYMMDD
+  # 留空则使用 data_config.yaml 中的 end_date
+  end_date: "20260116"
+
+# 数据源配置
+data_source:
+  # 数据来源路径（从data_config.yaml保存的数据中读取）
+  data_path: "./data/"
+  # 数据文件格式
+  format: "parquet"
+
+# 结果输出配置
+output:
+  # 是否保存回测结果
+  save_results: true
+  # 结果保存路径
+  results_path: "./results/"
+  # 是否显示图表
+  show_plot: true
+
+# 图表配置
+plot:
+  # 图片格式：png, jpg, pdf
+  format: "png"
+  # 图片DPI
+  dpi: 300
